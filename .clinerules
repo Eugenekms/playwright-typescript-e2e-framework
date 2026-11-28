@@ -1,0 +1,61 @@
+# .clinerules — Правила для репозитория playwright_shop
+
+## 🖥 Окружение
+- **ОС**: Windows — используй PowerShell-синтаксис или встроенные инструменты (read_files, search_codebase, editor, run_commands).
+- **Shell**: PowerShell (powershell.exe); пути в одинарных кавычках, экранирование через backtick (`).
+
+## 🛠 Стек технологий
+- **Playwright** (v1.61+) + **TypeScript** (ES2022, NodeNext modules).
+- **Тест-раннер**: `@playwright/test`.
+- **Данные**: `@faker-js/faker` для генерации тестовых данных.
+- **Отчёты**: Allure + Playwright HTML Reporter.
+- **Линтинг/формат**: ESLint + Prettier (husky + lint-staged на pre-commit).
+
+## 🏗 Архитектура
+- **Page Object Model (POM)** — все взаимодействия с UI инкапсулированы в классах в папке `pages/` (`LoginPage`, `MainPage`, `ProductPage`, `ContactPage`, `CheckoutPage`).
+- **Инъекция Page Object’ов** — через кастомные фикстуры в `fixtures/baseTest.ts`:
+  ```ts
+  import { test as base } from '@playwright/test';
+  import { LoginPage } from '@pages/LoginPage';
+  // …
+  export const test = base.extend<MyFixtures>({
+    loginPage: async ({ page }, use) => await use(new LoginPage(page)),
+    // …
+  });
+  ```
+- В тестах **всегда** используй фикстуры (`{ mainPage, loginPage, … }`), а не создавай Page Object’ы вручную.
+
+## 🎯 Приоритет селекторов
+1. **`data-test` / `data-testid`** — основной и предпочитаемый способ локализации (`page.getByTestId('…')`).
+2. Роль/доступность (`page.getByRole(…)`).
+3. Текст/placeholder (`page.getByText(…)`, `page.getByPlaceholder(…)`).
+4. CSS/XPath — **только** как крайняя мера и с обоснованием в комментарии.
+
+## 🔒 Запреты (Hard Rules)
+- ❌ **Никогда не меняй логику динамической регистрации в `tests/setup/auth.setup.ts`**.  
+  Этот файл регистрирует уникального пользователя (timestamp-based email/password), логинится через API и сохраняет `storageState` в `playwright/.auth/user.json`. Любые правки здесь требуют явного согласия владельца репозитория.
+- ❌ Не коммить `.env`, `playwright/.auth/`, `test-results/`, `playwright-report/`, `allure-results/`, `allure-report/`, `node_modules/` (уже в `.gitignore`).
+- ❌ Не используй `page.waitForTimeout()` — используй web-first assertions (`await expect(locator).toBeVisible()`) и явные ожидания состояний (`waitFor({ state: 'visible' })`).
+- ❌ Не хардкодь URL/credentials в тестах — используй `process.env.BASE_URL`, `process.env.ADMIN_EMAIL` и т.д. (см. `.env.example`).
+
+## ✅ Best Practices
+- Запуск тестов локально: `npm run test` (очищает allure-results и запускает `playwright test`).
+- UI-режим: `npm run test:ui`.
+- Линт + типы: `npm run lint` и `npm run type-check` (отдельные шаги в CI).
+- Форматирование: `npm run format` / `npm run format:check`.
+- Docker: `docker build -t playwright-shop-tests . && docker run --rm playwright-shop-tests`.
+
+## 📁 Структура (кратко)
+```
+├── .github/workflows/   # CI: lint.yml, playwright.yml, allure.yml
+├── fixtures/            # baseTest.ts — кастомные фикстуры с POM
+├── pages/               # Page Object классы
+├── tests/
+│   ├── api/             # API-спеки (products.spec.ts)
+│   ├── setup/           # auth.setup.ts (НЕ МЕНЯТЬ логику регистрации)
+│   └── ui/              # E2E-спеки
+├── utils/               # testData.ts (faker-хелперы)
+├── playwright.config.ts # Проекты: setup, chromium (storageState), api
+├── tsconfig.json        # Path mappings: @fixtures/*, @pages/*, @utils/*
+└── .env.example         # Шаблон переменных окружения
+```

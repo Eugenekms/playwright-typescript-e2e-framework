@@ -27,7 +27,10 @@ jobs:
             - name: Check Formatting with Prettier
               run: npx prettier --check .
 
-            - name: Run Linter & Type Check
-              run: |
-                  npm run lint
-                  npm run type-check
+            # 4. Execute the linter to check code quality
+            - name: Run ESLint
+              run: npm run lint
+
+            # 5. Execute the TypeScript type check
+            - name: Run TypeScript Type Check
+              run: npm run type-check
